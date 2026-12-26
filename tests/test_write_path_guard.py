@@ -4,6 +4,7 @@ Run: python3 -m unittest tests.test_write_path_guard"""
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -116,9 +117,31 @@ class BeforeWrite(Base):
             with self.subTest(rel):
                 self.assertIsNone(self.edit(agent_type, os.path.join(self.wt, rel)))
 
-    def test_file_outside_any_repository_is_not_judged(self):
-        self.assertIsNone(self.edit(KB, os.path.join(self.tmp, "scratch", "run.sh")))
-        self.assertIsNone(self.edit(WORKER, os.path.join(self.tmp, "scratch", ".claude", "x")))
+    def test_scratch_file_outside_any_repository_is_not_judged(self):
+        for agent_type in (WORKER, KB):
+            self.assertIsNone(self.edit(agent_type, os.path.join(self.tmp, "scratch", "run.sh")))
+
+    def test_dot_claude_outside_any_repository_is_denied(self):
+        """The user's own `~/.claude/` is usually in no repository, or is one itself."""
+        home = os.path.join(self.tmp, "home")
+        for agent_type in (WORKER, KB):
+            for rel in (".claude/settings.json", ".claude/knowledge/entries/x.md", ".Claude/settings.json"):
+                with self.subTest((agent_type, rel)):
+                    self.assertDenied(self.edit(agent_type, os.path.join(home, rel)), "deviations")
+        os.makedirs(os.path.join(home, ".claude", ".git"))
+        self.assertDenied(self.edit(WORKER, os.path.join(home, ".claude/settings.json")))
+
+    def test_repository_nested_under_dot_claude_does_not_restart_the_path(self):
+        put(self.wt, ".claude/skills/x/.git", "gitdir: elsewhere\n")
+        os.makedirs(os.path.join(self.wt, ".claude/knowledge/.git"))
+        self.assertDenied(self.edit(WORKER, os.path.join(self.wt, ".claude/skills/x/SKILL.md")),
+                          "'.claude/skills/x/SKILL.md'")
+        self.assertIsNone(self.edit(KB, os.path.join(self.wt, ENTRY)))
+        self.assertIsNone(self.edit(WORKER, os.path.join(self.wt, "src/a.py")))
+
+    def test_letter_case_does_not_get_past(self):
+        """On a case-insensitive file system `.Claude/` is `.claude/`."""
+        self.assertDenied(self.edit(WORKER, os.path.join(self.wt, ".Claude/rules/r.md")))
 
     def test_other_callers_are_not_judged(self):
         for agent_type in (None, "", "general-purpose", "kb-worker", "otherplug:kb-worker", "ccharness:knowledge-recorder"):
@@ -210,6 +233,18 @@ class AfterBash(Base):
         out = self.bash(KB, cwd=wt)
         self.assertTold(out, "src/own.py")
         self.assertNotIn("src/base.py", out["additionalContext"])
+
+    def test_git_without_worktree_list_z(self):
+        """`git worktree list -z` came with git 2.36."""
+        shim = put(self.tmp, "bin/git", f"""#!/bin/sh
+case "$*" in *"worktree list"*" -z"*) echo "error: unknown switch z" >&2; exit 129;; esac
+exec {shutil.which("git")} "$@"
+""")
+        os.chmod(shim, 0o755)
+        put(self.wt, "src/b.py")
+        self.commit(self.wt, "src/b.py")
+        path = os.path.dirname(shim) + os.pathsep + os.environ["PATH"]
+        self.assertTold(self.bash(KB, PATH=path), "src/b.py")
 
     def test_main_checkout_is_silent(self):
         """A worker without isolation shares the main checkout's index with everyone else."""
