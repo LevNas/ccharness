@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.16.0
+
+A batch can be too large for the main session's context to split and follow. `task-manager` does the splitting and launching, as an option; the main session launching the workers itself stays the default, because checking and merging the branches stays there in either case. For #16.
+
+- `agents/task-manager.md` (new; sonnet, medium; Agent, Read, Grep, Glob): one closed task per worker, the worker type picked from the "type → may write" table, at most 3 workers at a time as in `parallel-worktree`, and one report table. A task that no type covers is not launched and is reported. Tried as a private agent file in three rounds of 5, 8 and 8 workers (Claude Code 2.1.302), launching up to 5 at a time.
+- `hooks/spawn_guard.py` (new; PreToolUse on Agent): denies the manager every type except the ones `write_path_guard.py` holds to their write paths. It reads that list instead of keeping its own. Claude Code ignores a type list in a subagent's `tools`, so the agent file cannot say this. Only the manager's own launches are judged, and only they are denied when the check fails. Off: `CCHARNESS_SPAWN_GUARD=off`. This was proposal 2 of #15.
+- `skills/parallel-worktree`: a section on going through a manager (when, the spawn depth it needs, what stays with the main session). The default of `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` it names is now 64, or 32 with 4 GB of memory or less.
+- The description of `task-manager` adds to the always-on listing.
+- Tests: `tests/test_spawn_guard.py`; `tests/test_task_manager_agent.py` checks that the worker table is the same in the agent file, the skill and the hook; the catalog count in `tests/test_agent_tier_guard.py` is ten.
+
 ## 0.15.0
 
 Where a worker may write was a rule in prose, and it lost to the caller's spec: 12 of 13 `worktree-worker` runs wrote under `.claude/` because the task pointed there. A hook now holds the two worktree workers to their places, and the ledger records which subagent launched an agent (#15).

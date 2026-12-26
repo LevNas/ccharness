@@ -39,7 +39,7 @@ grep -rs '"baseRef"' .claude/settings.json .claude/settings.local.json
 
 ## Phase 1 — Fan out in waves
 
-- A wave has at most 3 workers, whatever the settings say, and fewer when `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` is set lower (the Agent tool refuses spawns past that official cap, whose default of 20 is far above what a host should run; this plugin adds no cap of its own). Split excess tasks into waves.
+- A wave has at most 3 workers, whatever the settings say, and fewer when `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` is set lower (the Agent tool refuses spawns past that official cap, whose default of 64, or 32 with 4 GB of memory or less, is far above what a host should run; this plugin adds no cap of its own). Split excess tasks into waves.
 - Pick each task's worker type by its ownership list, before launching:
 
   | type | may write |
@@ -61,6 +61,14 @@ Verification commands to run: <commands or "none">
 (The worker's own definition carries the hard rules: only the paths its type may write, explicit-path `git add` only, no push, no branch switching.)
 
 - Wait for completion notifications; do not poll. Record thread→agentId pairs; the ledger hook records them automatically in `.claude/ccharness/ledger.jsonl` of the main checkout (see `docs/ledger.md`) — cross-check with `ListAgents` if in doubt.
+
+## Through a manager (optional)
+
+By default you launch the workers yourself, as above. Hand the batch to one `ccharness:task-manager` only when it is so large that splitting it and reading every report would crowd your own context. The manager costs a run of its own (about 45k to 60k tokens for 5 to 9 tasks when measured), and it saves only the splitting and launching.
+
+- It needs two subagent layers: `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` unset (the default is 3) or at least 2. Set it before the session starts; restart after changing it.
+- You still do Phase 0 before launching it. Give it the batch, with ownership lists where you have them; it splits the rest, picks the types from the table above and launches at most 3 workers at a time. A hook (`spawn_guard.py`) denies it any other type.
+- Its table is a self-report. Phases 2 to 4 are yours and do not change: find the branches with `git worktree list`, and check each as Phase 3 says. Decide its `not launched` rows yourself.
 
 ## Phase 2 — Preserve captures (BEFORE any removal)
 
