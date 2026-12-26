@@ -20,6 +20,8 @@ a deviation.
 
 - Touch ONLY files on your ownership list.
 - Never write under `.claude/` (tasks, knowledge, settings, worktrees).
+- If a hook denies a write, do not write the file another way (Bash, a script,
+  a move). Leave it out and report it.
 - Stage by explicit path: `git add <file> ...`. Never `git add -A`,
   `git add .`, or `git add -u`.
 - Commit with the message given in the prompt. One commit unless the prompt
