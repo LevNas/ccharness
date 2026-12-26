@@ -1,13 +1,13 @@
 ---
 name: arc-handoff
-description: Use at the boundary between two arcs of work inside one long session. Writes the state to the issue, task file or knowledge base, then hands the user a /compact line that names the next arc. To end the session, use session-wrap instead.
+description: Use at the boundary between two arcs of work inside one long session. Writes the state to the issue, task file or knowledge base, then hands the user a /compact line that names the next arc and a separate line that starts it. To end the session, use session-wrap instead.
 license: MIT
 allowed-tools: Bash, Read, Edit, Write
 ---
 
 # arc-handoff — switching arcs inside one session
 
-Run this at the boundary between two arcs (units of work) when one session is used for a long time. Only what is in files survives compaction, so move the conversational state into files first, then `/compact`. `/compact` is a command the user types: this skill does not run it, it shows the line to type.
+Run this at the boundary between two arcs (units of work) when one session is used for a long time. Only what is in files survives compaction, so move the conversational state into files first, then `/compact`. `/compact` is a command the user types: this skill does not run it. It shows two lines to type: the `/compact` line, and the line that starts the next arc.
 
 ## Steps (in order)
 
@@ -20,9 +20,10 @@ Run this at the boundary between two arcs (units of work) when one session is us
    - Progress: in the task file (`.claude/tasks/` or similar) or an issue comment — what is done, what remains, the next step, and the skills the next arc should call. Name them, such as `/session-wrap`, or write "none". The skill listing does not come back after compaction, so the next arc does not see a skill that no file names.
    - Decisions: what the user decided in conversation that is not in a file yet. Decision records go to the knowledge base (`/record-knowledge` when ccmemo is installed).
    - Changes: commit uncommitted work. Push only when asked.
-3. **Show the `/compact` line**: one or two sentences on the next arc's focus.
+3. **Show the `/compact` line**: one or two sentences on the next arc's focus. The text only tells the summary what to keep; it is not a request. After a manual `/compact`, no work starts until the user's next message (seen on Claude Code 2.1.358).
    Example: `/compact Next: implement <next issue>. <current issue> is merged in <PR>; the remaining items are in the issue.`
-4. **Show the entry point of the next arc**: the files or issue to read first, the first step, and the skills named in step 2.
+4. **Show the start line, separately**: an ordinary message the user types once compaction is done. Put in the files or issue to read first, the first step, and the skills named in step 2, so that this one line starts the next arc.
+   Example: `Read <next issue> and start the implementation. Use /dev-shipper.`
 
 ## Choosing
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.1
+
+`arc-handoff` showed a `/compact <focus of the next arc>` line and the entry point of the next arc, but did not say that the entry point has to be typed after compaction, so the `/compact` line read as if it would start the next arc. It does not: the text after `/compact` is focus instructions for the summary (Claude Code docs, "Commands"). The docs do not say what happens after a manual `/compact`; in the two found in past transcripts (Claude Code 2.1.358), no work started until the user typed again.
+
+- `templates/skills/{ja,en}/arc-handoff`: step 3 says what the text after `/compact` does, and step 4 gives the start line separately, as an ordinary message to type once compaction is done, with an example. The description names both lines; the English one is a little longer in the always-on listing, the Japanese one is not.
+- A copy already scaffolded is not changed; compare it with the template and take the difference.
+- Tests: `tests/test_scaffold.sh` checks both points in both languages.
+
 ## 0.16.0
 
 A batch can be too large for the main session's context to split and follow. `task-manager` does the splitting and launching, as an option; the main session launching the workers itself stays the default, because checking and merging the branches stays there in either case. For #16.
