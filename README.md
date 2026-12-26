@@ -149,7 +149,7 @@ Claude Code already separates user (`~/.claude/`), shared project (`.claude/`), 
 ## Roadmap
 
 - **0.1** scaffold, templates, deny-rule snippet, floor hook, budget measurement.
-- **0.2** behaviour skills as scaffold templates (this release).
+- **0.2** behaviour skills as scaffold templates.
 - **0.3** optional profiles (for example `--profile ops` with production-command safety rules).
 
 ## Development

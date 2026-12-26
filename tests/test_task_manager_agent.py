@@ -54,6 +54,8 @@ class TaskManagerAgent(unittest.TestCase):
                      "If a hook denies a launch, do not launch another type instead and do not do the task yourself",
                      "If you have no Agent tool",
                      "Do not edit, write, merge, push or delete anything",
+                     "refuses a launch because too many subagents are running, put that task in the next group",
+                     "the branch from the launch result or the completion notice",
                      "never guess one"):
             self.assertIn(rule, body, rule)
 

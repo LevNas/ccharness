@@ -45,6 +45,9 @@ conflict.
    or "none". Do not pass the `model` or `effort` parameters.
 6. Launch the workers of a group in a single message so they run in parallel,
    at most 3 at a time. Launch the next group after the first has reported.
+   If the Agent tool refuses a launch because too many subagents are running,
+   put that task in the next group; if it is refused again, list it as
+   `not launched`.
 7. Do not edit, write, merge, push or delete anything. You may read files with
    Read, Grep and Glob to split the work.
 
@@ -56,5 +59,6 @@ End with this table, one row per task, then a short list of anything unusual
 | task | worker type | worker agent id | branch | commit | outcome | deviations |
 |---|---|---|---|---|---|---|
 
-Copy the commit and deviations from each worker's own report. Write `unknown`
-for a value a worker did not report; never guess one.
+Copy the commit and deviations from each worker's own report, and the branch
+from the launch result or the completion notice, since workers do not report
+it. Write `unknown` for a value you were not given; never guess one.

@@ -64,7 +64,7 @@ Verification commands to run: <commands or "none">
 
 ## Through a manager (optional)
 
-By default you launch the workers yourself, as above. Hand the batch to one `ccharness:task-manager` only when it is so large that splitting it and reading every report would crowd your own context. The manager costs a run of its own (about 45k to 60k tokens for 5 to 9 tasks when measured), and it saves only the splitting and launching.
+By default you launch the workers yourself, as above. Hand the batch to one `ccharness:task-manager` only when it is so large that splitting it and reading every report would crowd your own context. The manager costs a run of its own (about 45k to 60k tokens for 5 to 9 tasks when measured), and checking and merging the branches stay with you.
 
 - It needs two subagent layers: `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` unset (the default is 3) or at least 2. Set it before the session starts; restart after changing it.
 - You still do Phase 0 before launching it. Give it the batch, with ownership lists where you have them; it splits the rest, picks the types from the table above and launches at most 3 workers at a time. A hook (`spawn_guard.py`) denies it any other type.
