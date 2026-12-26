@@ -12,7 +12,7 @@ Claude Code plugins cannot load a `CLAUDE.md` or `.claude/rules/` on their own: 
 - **Opinionated command blocking** is scaffolded as official `permissions.deny` rules into `.claude/settings.json` (per repository, committed, opt-in).
 - **Behaviour skills** (session wrap-up, branch cleanup, Definition of Done, pre-work verification, local workspace files) are scaffolded into `.claude/skills/` so each repository owns and adapts them, and the plugin's always-on cost stays at the skill and agent descriptions (measure it with `harness-budget`).
 - **Everything else** ships as plugin skills whose bodies load only when used.
-- **Hooks** stay few: the hard-deny floor for the handful of commands a deny rule cannot express, two small hints around worktrees and merges, and, for the agent catalog, a tier guard, a write-path guard for the two worktree workers, and a ledger.
+- **Hooks** stay few: the hard-deny floor for the handful of commands a deny rule cannot express, two small hints around worktrees and merges, and, for the agent catalog, a tier guard, a write-path guard for the two worktree workers, a spawn guard for the manager, and a ledger.
 - **A leaf agent catalog** (below) pins the model and effort per leaf type, so how much a delegated step costs is decided by the definition, not by the main session's model.
 
 The split follows one question: *would starting work without knowing this cause an accident?*
@@ -34,9 +34,10 @@ The split follows one question: *would starting work without knowing this cause 
 | `skills/settle-decisions` | skill | Settle a plan, design or decision with the user before acting: rounds that ask every question whose prerequisites are settled, each numbered with a recommended answer that "yes" accepts, a list of what is settled at the top of each round, facts looked up instead of asked, and no action until the user confirms. Rewritten from the `grilling` skill of mattpocock/skills (MIT). Model-invoked, so other skills can call it |
 | `skills/writing-for-agents` | skill | How to write what an agent reads (a skill, `CLAUDE.md`, a rule, a prompt for a subagent or pane): context pointers, the two loads (context and cognitive), the information hierarchy and progressive disclosure, completion criteria, leading words and positive targets, and pruning (single source of truth, no-ops). Skill-only mechanics (model- or user-invoked, splitting by invocation) sit in a disclosed `skill-mechanics.md`. Rewritten from the `writing-for-agents` skill of mattpocock/skills (MIT). Model-invoked |
 | `skills/diagnosing-bugs` | skill | Diagnose a bug that resists a first look, and write tests that can fail: trust only a check seen failing (an ok over zero items or an exit code alone is not evidence); build one command that shows the user's symptom, run it once and show its output before any hypothesis (a read-only command counts for an environment problem); 3-5 ranked falsifiable hypotheses shown to the user; one change at a time; tagged debug logs removed by one grep; a regression test only at a correct seam, a missing seam written down as a finding; the fix waits for the agreement the repository requires. The test rules (red first, read the count, acceptance criteria named by what shows them false and seen false at the starting commit, seams agreed with the plan's Verification, three anti-patterns, mocks at system boundaries) sit in a disclosed `tests.md`. Rewritten from the `diagnosing-bugs` and `tdd` skills of mattpocock/skills (MIT). Model-invoked |
-| `agents/` | agent catalog | Nine leaf agent types with model, effort and tools pinned in the frontmatter; see [Agent catalog](#agent-catalog) |
+| `agents/` | agent catalog | Nine leaf agent types and one manager type, with model, effort and tools pinned in the frontmatter; see [Agent catalog](#agent-catalog) |
 | `hooks/agent_tier_guard.py` | PreToolUse(Agent\|Task) hook | For a `ccharness:<type>` of the catalog: denies a `model` override more than one tier above the model pinned in `agents/<type>.md` (haiku 1, sonnet 2, opus 3, fable and mythos 4; unknown model names are denied; `inherit` is allowed). The pinned tier is read from the frontmatter on every call. Off: `CCHARNESS_TIER_GUARD=off` |
 | `hooks/write_path_guard.py` | PreToolUse(Edit\|Write\|NotebookEdit), PostToolUse(Bash) hook | For `ccharness:worktree-worker` (only outside `.claude/`) and `ccharness:kb-worker` (only under `.claude/knowledge/entries/`): denies an edit elsewhere, and tells the worker when Bash staged or committed such a file (it does not stop Bash). Outside any repository, only a path through a `.claude/` (such as `~/.claude/`) is denied. Other agents and the main session are not judged; when the check itself fails, only these two types are denied. Off: `CCHARNESS_WRITE_GUARD=off` |
+| `hooks/spawn_guard.py` | PreToolUse(Agent\|Task) hook | For launches made by `ccharness:task-manager`: denies every type except the two worktree workers, the types `write_path_guard.py` holds to their write paths. Other agents, other plugins and the main session are not judged; when the check itself fails, only the manager is denied. Off: `CCHARNESS_SPAWN_GUARD=off` |
 | `hooks/agent_ledger.py` | PostToolUse(Agent\|Task) and SubagentStop hook | One JSON line per agent launch and stop in `<main checkout>/.claude/ccharness/ledger.jsonl` (resume handles; never prompt bodies). Add `.claude/ccharness/` to `.gitignore`. See [docs/ledger.md](docs/ledger.md) |
 | `skills/parallel-worktree` | skill | Fan out file-disjoint tasks to `ccharness:worktree-worker` agents (or `ccharness:kb-worker` for knowledge-base entries) in worktrees (the limit is the official `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`), merge them with `--no-ff` in an integration worktree, ship that branch as a PR through the merge flow, and clean up only through `worktree-sweep` (no `--force`, no `git branch -D`) |
 | `scripts/measure_always_on.py` + `skills/harness-budget` | measurement | Bytes of always-on context: CLAUDE.md, rules, skill descriptions (capped at `skillListingMaxDescChars`) across project, user and enabled plugins; CLAUDE.md line counts against the official 200-line guideline; the skill listing estimated against its budget (1% of the context window in characters). The skill also gives the no-op test for deleting instructions: settled by running the document with and without the sentence |
@@ -57,9 +58,11 @@ Leaf agents for steps that do not need the main session's model. Each is a `ccha
 | `kb-worker` | One closed edit of knowledge-base entries in an isolated worktree; writes only under `.claude/knowledge/entries/` (the location ccmemo uses, if installed) | sonnet | low |
 | `impl-verifier` | Runs the named checks against acceptance criteria and reports evidence; never fixes | sonnet | medium |
 
+One type is not a leaf. `task-manager` (sonnet, medium) takes a large batch of file-disjoint tasks, launches one `worktree-worker` or `kb-worker` per task and returns one table. It is an option for batches too large for the main session's context, not the default, and needs nested spawning (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` unset or at least 2). See `skills/parallel-worktree`.
+
 A single known URL needs no leaf: fetch it directly with WebFetch. The former `url-extract` leaf is retired, since WebFetch's tool description states that it answers through a small fast model, so a haiku wrapper would summarize twice and add the cost of a spawn.
 
-All but `kb-worker` came from ccorch (0.4.0), which, if installed, keeps the `/ccor` tmux panes for splitting work into separate sessions. While ccorch 0.4.0 is still installed alongside, each spawn is recorded in both ledgers (harmless), and its `/ccor-parallel` (which still uses `--force` and `branch -D`) and its tier guard overlap with this release; ccorch 0.5.0 removes them, and until then use `parallel-worktree`.
+All but `kb-worker` and `task-manager` came from ccorch (0.4.0), which, if installed, keeps the `/ccor` tmux panes for splitting work into separate sessions. While ccorch 0.4.0 is still installed alongside, each spawn is recorded in both ledgers (harmless), and its `/ccor-parallel` (which still uses `--force` and `branch -D`) and its tier guard overlap with this release; ccorch 0.5.0 removes them, and until then use `parallel-worktree`.
 
 Scaffolded rule files start with a marker line, `<!-- ccharness template v0.2.0 (ja) -->` (skills carry it right after the frontmatter), so a later version can be diffed against what is in the repository. Updates are proposed as diffs; the scaffold never overwrites.
 
@@ -114,7 +117,7 @@ The standard tier uses Claude Code's own rule engine, which already splits compo
 - Every hook, temporarily: `"disableAllHooks": true` in a settings file, or `claude --settings '{"disableAllHooks": true}'` for one run.
 - A deny rule you do not want: remove it from `.claude/settings.json`; the scaffold will only report it as missing, never re-add it.
 
-The ccharness-specific switches are `CCHARNESS_TIER_GUARD=off`, which turns off the agent tier guard only, and `CCHARNESS_WRITE_GUARD=off`, which turns off the write-path guard only (for example in the `env` block of a settings file).
+The ccharness-specific switches are `CCHARNESS_TIER_GUARD=off`, which turns off the agent tier guard only, `CCHARNESS_WRITE_GUARD=off`, which turns off the write-path guard only, and `CCHARNESS_SPAWN_GUARD=off`, which turns off the spawn guard only (for example in the `env` block of a settings file).
 
 ### Ownership: ccharness vs ccguard
 
@@ -146,7 +149,7 @@ Claude Code already separates user (`~/.claude/`), shared project (`.claude/`), 
 ## Roadmap
 
 - **0.1** scaffold, templates, deny-rule snippet, floor hook, budget measurement.
-- **0.2** behaviour skills as scaffold templates (this release).
+- **0.2** behaviour skills as scaffold templates.
 - **0.3** optional profiles (for example `--profile ops` with production-command safety rules).
 
 ## Development
@@ -160,6 +163,7 @@ python3 -m unittest discover -s tests  # includes the stacked-worktree sync and 
 python3 tests/test_ship.py              # commit / push / check against temporary repositories
 python3 -m unittest tests.test_agent_tier_guard tests.test_agent_ledger   # tier guard and ledger hooks
 python3 -m unittest tests.test_write_path_guard   # write-path guard, against real linked worktrees
+python3 -m unittest tests.test_spawn_guard tests.test_task_manager_agent   # what the manager type may launch
 ```
 
 ## License
