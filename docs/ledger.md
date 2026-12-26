@@ -19,13 +19,15 @@ Written by `hooks/agent_ledger.py`: registered for PostToolUse (matcher `Agent|T
 ```json
 {"schema":"ccharness.ledger/1","ts":"2026-10-04T12:00:00Z","event":"launch",
  "session_id":"...","agent_id":"a1b2c3...","agent_type":"ccharness:worktree-worker",
- "model":null,"background":true,"thread":"implement parser task"}
+ "model":null,"background":true,"thread":"implement parser task",
+ "parent_agent_id":null,"parent_agent_type":null}
 ```
 
 - `agent_id` — extracted from the spawn response text: the LAST `agentId: <id>` match (the harness trailer is at the end; earlier matches can be text the subagent wrote); `null` when the pattern is absent. Observed in practice: background spawns carry the id in the response text, **synchronous spawns do not** — their launch record has `agent_id: null` and the id arrives on the matching `stop` record instead (SubagentStop input). Join launch↔stop via `agent_type` plus timestamps when resuming a synchronous thread.
 - `model` — only an explicit per-call override; `null` means the agent definition's frontmatter (or inheritance) decided.
 - `background` — `run_in_background` as given in the call; `null` when the call did not say (no default is assumed).
 - `thread` — the short `description` parameter only. Prompt bodies are deliberately not persisted (secrets baseline for on-disk state).
+- `parent_agent_id`, `parent_agent_type` — the subagent that made the launch (nested spawning); `null` for a launch from the main session, and absent in records written before 0.15.0.
 
 ### `stop`
 

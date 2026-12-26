@@ -5,11 +5,14 @@ Agents do not know their own agentId, and `SendMessage` (resume) needs it. The o
 at spawn time, so the resume handle survives context compaction. See docs/ledger.md for the record format.
 
 Records (schema `ccharness.ledger/1`):
-  launch: ts, event, session_id, agent_id, agent_type, model, background, thread
+  launch: ts, event, session_id, agent_id, agent_type, model, background, thread, parent_agent_id,
+          parent_agent_type
   stop:   ts, event, session_id, agent_id, agent_type, stop_reason
 `agent_id` of a launch is parsed from the text `agentId: <id>` in the tool response (not a documented field)
 and is null when absent; synchronous spawns usually carry no id there, and the id arrives on the stop record.
 `thread` is the short `description` parameter. Prompt bodies are never written.
+`parent_*` is the subagent that made the launch, null for a launch from the main session. `agent_type` alone
+does not mean a subagent (a session started with `claude --agent` has it too), so both need `agent_id`.
 
 File: `<main checkout>/.claude/ccharness/ledger.jsonl`. The main checkout is the parent of
 `git rev-parse --path-format=absolute --git-common-dir`, run in the hook input's `cwd`, used only when that
@@ -91,12 +94,15 @@ def record(payload: dict) -> dict | None:
     tool_input = payload.get("tool_input")
     if not isinstance(tool_input, dict):
         tool_input = {}
+    parent = payload.get("agent_id") or None
     return {"schema": SCHEMA, "ts": now, "event": "launch", "session_id": payload.get("session_id"),
             "agent_id": agent_id_of(payload.get("tool_response")),
             "agent_type": tool_input.get("subagent_type") or "claude",
             "model": tool_input.get("model"),
             "background": tool_input.get("run_in_background"),
-            "thread": tool_input.get("description")}
+            "thread": tool_input.get("description"),
+            "parent_agent_id": parent,
+            "parent_agent_type": payload.get("agent_type") if parent else None}
 
 
 def main() -> int:

@@ -47,7 +47,7 @@ grep -rs '"baseRef"' .claude/settings.json .claude/settings.local.json
   | `ccharness:worktree-worker` | only files outside `.claude/` |
   | `ccharness:kb-worker` | only files under `.claude/knowledge/entries/` |
 
-  If no type covers the whole list, do not launch the task: split it by type, or do it in the main session. A spec that points a worker outside its type's paths usually wins over the worker's own rule, so this check is yours, not the worker's.
+  If no type covers the whole list, do not launch the task: split it by type, or do it in the main session. A spec that points a worker outside its type's paths usually wins over the worker's own rule, so this check is yours, not the worker's. A hook (`write_path_guard.py`) denies a worker's Edit or Write outside its type's paths, and tells the worker when Bash staged or committed one. It does not know the ownership list and does not stop Bash, so the Phase 3 checks stay.
 - Spawn one worker of that type per task, background, with this prompt shape:
 
 ```

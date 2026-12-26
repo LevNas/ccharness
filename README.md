@@ -36,6 +36,7 @@ The split follows one question: *would starting work without knowing this cause 
 | `skills/diagnosing-bugs` | skill | Diagnose a bug that resists a first look, and write tests that can fail: trust only a check seen failing (an ok over zero items or an exit code alone is not evidence); build one command that shows the user's symptom, run it once and show its output before any hypothesis (a read-only command counts for an environment problem); 3-5 ranked falsifiable hypotheses shown to the user; one change at a time; tagged debug logs removed by one grep; a regression test only at a correct seam, a missing seam written down as a finding; the fix waits for the agreement the repository requires. The test rules (red first, read the count, acceptance criteria named by what shows them false and seen false at the starting commit, seams agreed with the plan's Verification, three anti-patterns, mocks at system boundaries) sit in a disclosed `tests.md`. Rewritten from the `diagnosing-bugs` and `tdd` skills of mattpocock/skills (MIT). Model-invoked |
 | `agents/` | agent catalog | Nine leaf agent types with model, effort and tools pinned in the frontmatter; see [Agent catalog](#agent-catalog) |
 | `hooks/agent_tier_guard.py` | PreToolUse(Agent\|Task) hook | For a `ccharness:<type>` of the catalog: denies a `model` override more than one tier above the model pinned in `agents/<type>.md` (haiku 1, sonnet 2, opus 3, fable and mythos 4; unknown model names are denied; `inherit` is allowed). The pinned tier is read from the frontmatter on every call. Off: `CCHARNESS_TIER_GUARD=off` |
+| `hooks/write_path_guard.py` | PreToolUse(Edit\|Write\|NotebookEdit), PostToolUse(Bash) hook | For `ccharness:worktree-worker` (only outside `.claude/`) and `ccharness:kb-worker` (only under `.claude/knowledge/entries/`): denies an edit elsewhere, and tells the worker when Bash staged or committed such a file (it does not stop Bash). Other agents and the main session are not judged; when the check itself fails, only these two types are denied. Off: `CCHARNESS_WRITE_GUARD=off` |
 | `hooks/agent_ledger.py` | PostToolUse(Agent\|Task) and SubagentStop hook | One JSON line per agent launch and stop in `<main checkout>/.claude/ccharness/ledger.jsonl` (resume handles; never prompt bodies). Add `.claude/ccharness/` to `.gitignore`. See [docs/ledger.md](docs/ledger.md) |
 | `skills/parallel-worktree` | skill | Fan out file-disjoint tasks to `ccharness:worktree-worker` agents (or `ccharness:kb-worker` for knowledge-base entries) in worktrees (the limit is the official `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`), merge them with `--no-ff` in an integration worktree, ship that branch as a PR through the merge flow, and clean up only through `worktree-sweep` (no `--force`, no `git branch -D`) |
 | `scripts/measure_always_on.py` + `skills/harness-budget` | measurement | Bytes of always-on context: CLAUDE.md, rules, skill descriptions (capped at `skillListingMaxDescChars`) across project, user and enabled plugins; CLAUDE.md line counts against the official 200-line guideline; the skill listing estimated against its budget (1% of the context window in characters). The skill also gives the no-op test for deleting instructions: settled by running the document with and without the sentence |
@@ -113,7 +114,7 @@ The standard tier uses Claude Code's own rule engine, which already splits compo
 - Every hook, temporarily: `"disableAllHooks": true` in a settings file, or `claude --settings '{"disableAllHooks": true}'` for one run.
 - A deny rule you do not want: remove it from `.claude/settings.json`; the scaffold will only report it as missing, never re-add it.
 
-The one ccharness-specific switch is `CCHARNESS_TIER_GUARD=off`, which turns off the agent tier guard only (for example in the `env` block of a settings file).
+The ccharness-specific switches are `CCHARNESS_TIER_GUARD=off`, which turns off the agent tier guard only, and `CCHARNESS_WRITE_GUARD=off`, which turns off the write-path guard only (for example in the `env` block of a settings file).
 
 ### Ownership: ccharness vs ccguard
 
@@ -158,6 +159,7 @@ python3 tests/test_worktree_sweep.py   # branch/worktree inventory against real 
 python3 -m unittest discover -s tests  # includes the stacked-worktree sync and merged-into-parent tests
 python3 tests/test_ship.py              # commit / push / check against temporary repositories
 python3 -m unittest tests.test_agent_tier_guard tests.test_agent_ledger   # tier guard and ledger hooks
+python3 -m unittest tests.test_write_path_guard   # write-path guard, against real linked worktrees
 ```
 
 ## License

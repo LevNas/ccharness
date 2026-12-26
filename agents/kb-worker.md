@@ -28,6 +28,8 @@ deviation.
 - Touch ONLY files on your ownership list. Never write anywhere else under
   `.claude/` (tasks, settings, agents, rules, a tag registry, worktrees). If
   the task needs such a change, leave it out and report it.
+- If a hook denies a write, do not write the file another way (Bash, a script,
+  a move). Leave it out and report it.
 - Keep each entry's frontmatter keys and heading structure. Write new text in
   the language and style the entry already uses.
 - Stage by explicit path: `git add <file> ...`. Never `git add -A`,

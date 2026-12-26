@@ -64,6 +64,16 @@ class Ledger(unittest.TestCase):
         return {"hook_event_name": "PostToolUse", "tool_name": "Agent", "session_id": "s1", "cwd": cwd,
                 "tool_input": base, "tool_response": response}
 
+    def test_launch_records_the_launching_agent(self):
+        main = self.repo()
+        nested = dict(self.launch(main, "agentId: w1"), agent_id="m1", agent_type="ccharness:task-manager")
+        self.run_hook(nested)
+        self.run_hook(self.launch(main, "agentId: w2"))
+        # A session started with `claude --agent x` carries agent_type without agent_id: it is not a subagent.
+        self.run_hook(dict(self.launch(main, "agentId: w3"), agent_type="x"))
+        parents = [(r["agent_id"], r["parent_agent_id"], r["parent_agent_type"]) for r in self.records(main)]
+        self.assertEqual(parents, [("w1", "m1", "ccharness:task-manager"), ("w2", None, None), ("w3", None, None)])
+
     def test_launch_with_agent_id(self):
         main = self.repo()
         self.run_hook(self.launch(main, "Async agent launched.\nagentId: a1b2-C3_d4 (resume with SendMessage)",

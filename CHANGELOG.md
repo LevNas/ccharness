@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.15.0
+
+Where a worker may write was a rule in prose, and it lost to the caller's spec: 12 of 13 `worktree-worker` runs wrote under `.claude/` because the task pointed there. A hook now holds the two worktree workers to their places, and the ledger records which subagent launched an agent (#15).
+
+- `hooks/write_path_guard.py` (new), only for `ccharness:worktree-worker` and `ccharness:kb-worker`, told apart by the `agent_type` in the hook input:
+  - PreToolUse on Edit, Write and NotebookEdit denies a path outside the type's places and names the type, the places and the path. The path is resolved and read from the root of its own work tree, since a worker's worktree lies under `.claude/worktrees/` itself. A file in no work tree is not judged.
+  - PostToolUse on Bash tells the worker when its branch has such a path staged or committed. It reads the result, not the command's text, and stops nothing; the Phase 3 check of `parallel-worktree` stays the last check. Unstaged and untracked files are left out, because another plugin's hook may have written them.
+  - When the check itself fails, the edit is denied for these two types only. `onFailure: "block"` is not used: it cannot be limited to an agent type, so a broken hook would stop every edit in every session.
+  - Off: `CCHARNESS_WRITE_GUARD=off`.
+- `hooks/agent_ledger.py`: `launch` records have `parent_agent_id` and `parent_agent_type`, `null` for a launch from the main session. The schema name is unchanged, since fields are only added.
+- `agents/worktree-worker.md`, `agents/kb-worker.md`: after a denial, do not write the file another way; report it.
+- Not in this version: limiting which types a subagent may launch (proposal 2 of #15). The manager type it would apply to does not exist yet, so it moves to #16.
+- Tests: `tests/test_write_path_guard.py` runs the hook against real linked worktrees and checks that its rules, the skill's table and `hooks.json` agree; `tests/test_agent_ledger.py` covers the launching agent.
+
 ## 0.14.0
 
 `worktree-worker` may not write under `.claude/`, so parallel edits of knowledge-base entries had no worker type, and `parallel-worktree` would have aborted their branches. In a trial of 13 `worktree-worker` runs whose task pointed under `.claude/`, 12 wrote there despite the rule; with a separate type and a "type → may write" table, all 8 knowledge-base tasks went to the new type and stayed inside its directory (Claude Code 2.1.302). First part of #16; the `task-manager` type stays open there.
