@@ -1,13 +1,13 @@
 ---
 name: parallel-worktree
-description: Fan out file-ownership-disjoint implementation tasks to parallel worktree-isolated subagents (ccharness:worktree-worker), preserve their captures, merge the worker branches in an integration worktree, then ship the integration branch as a PR through the repository's merge flow. Use for two or more closed tasks in one repository that share no files.
+description: Fan out file-ownership-disjoint implementation tasks to parallel worktree-isolated subagents (ccharness:worktree-worker, or ccharness:kb-worker for knowledge-base entries), preserve their captures, merge the worker branches in an integration worktree, then ship the integration branch as a PR through the repository's merge flow. Use for two or more closed tasks in one repository that share no files.
 license: MIT
 allowed-tools: Bash, Read, Write, Grep, Glob, Agent, Skill, EnterWorktree, ExitWorktree
 ---
 
 # parallel-worktree
 
-Parallel implementation across isolated git worktrees, inside one session, using the bundled `ccharness:worktree-worker` agent type (and `ccharness:impl-verifier` for checking).
+Parallel implementation across isolated git worktrees, inside one session, using the bundled `ccharness:worktree-worker` and `ccharness:kb-worker` agent types (and `ccharness:impl-verifier` for checking).
 
 ## Division of labor
 
@@ -33,14 +33,22 @@ git status --short                                       # expect clean
 grep -rs '"baseRef"' .claude/settings.json .claude/settings.local.json
 ```
 
-- BASE is the commit hash, not the branch name. Record it in your working notes; every later phase uses that hash (`git diff --name-only BASE..<branch>`, `git worktree add ... BASE`), because the base branch may move during the wave and a branch name would then point at a different commit than the workers started from.
+- BASE is the commit hash, not the branch name. Record it in your working notes; every later phase uses that hash (`git diff --no-renames --name-only BASE..<branch>`, `git worktree add ... BASE`), because the base branch may move during the wave and a branch name would then point at a different commit than the workers started from.
 - Do not `cd` elsewhere or move HEAD between launches — all workers of one wave must share the same base.
 - With `baseRef: fresh` (default), the base is origin's default branch; fetch first if that is intended, or set the project to `head` for local-stacked work. With `fresh`, record `git rev-parse origin/<default>` after the fetch as BASE instead of the local HEAD, since that is the commit the workers start from.
 
 ## Phase 1 — Fan out in waves
 
 - A wave has at most 3 workers, whatever the settings say, and fewer when `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` is set lower (the Agent tool refuses spawns past that official cap, whose default of 20 is far above what a host should run; this plugin adds no cap of its own). Split excess tasks into waves.
-- Spawn `ccharness:worktree-worker` per task, background, with this prompt shape:
+- Pick each task's worker type by its ownership list, before launching:
+
+  | type | may write |
+  |---|---|
+  | `ccharness:worktree-worker` | only files outside `.claude/` |
+  | `ccharness:kb-worker` | only files under `.claude/knowledge/entries/` |
+
+  If no type covers the whole list, do not launch the task: split it by type, or do it in the main session. A spec that points a worker outside its type's paths usually wins over the worker's own rule, so this check is yours, not the worker's.
+- Spawn one worker of that type per task, background, with this prompt shape:
 
 ```
 Task: <closed spec>
@@ -50,7 +58,7 @@ Commit message to use: <message>
 Verification commands to run: <commands or "none">
 ```
 
-(The worker's own definition carries the hard rules: no `.claude/` writes, explicit-path `git add` only, no push, no branch switching.)
+(The worker's own definition carries the hard rules: only the paths its type may write, explicit-path `git add` only, no push, no branch switching.)
 
 - Wait for completion notifications; do not poll. Record thread→agentId pairs; the ledger hook records them automatically in `.claude/ccharness/ledger.jsonl` of the main checkout (see `docs/ledger.md`) — cross-check with `ListAgents` if in doubt.
 
@@ -64,7 +72,7 @@ For each completed worker with changes, its worktree (`.claude/worktrees/agent-<
 
 ## Phase 3 — Integration merge
 
-1. Verify each worker's report: the commit exists and only owned files changed: `git diff --name-only BASE..<branch>` — abort integration of a branch that touches `.claude/` or files outside its ownership list.
+1. Verify each worker's report: the commit exists and only owned files changed: `git diff --no-renames --name-only BASE..<branch>` — abort integration of a branch that touches files outside its ownership list. Also abort one that touches `.claude/`; for this second check the only exception is a `ccharness:kb-worker` branch whose files are all under `.claude/knowledge/entries/`.
 2. Create the integration worktree off BASE, under the worktrees directory so the session can enter it later — never merge on the base branch:
    `git worktree add .claude/worktrees/integration-<slug> -b integration/<slug> BASE`
 3. Merge each worker branch with `--no-ff` (symmetric history):
