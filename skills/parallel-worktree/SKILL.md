@@ -33,7 +33,7 @@ git status --short                                       # expect clean
 grep -rs '"baseRef"' .claude/settings.json .claude/settings.local.json
 ```
 
-- BASE is the commit hash, not the branch name. Record it in your working notes; every later phase uses that hash (`git diff --name-only BASE..<branch>`, `git worktree add ... BASE`), because the base branch may move during the wave and a branch name would then point at a different commit than the workers started from.
+- BASE is the commit hash, not the branch name. Record it in your working notes; every later phase uses that hash (`git diff --no-renames --name-only BASE..<branch>`, `git worktree add ... BASE`), because the base branch may move during the wave and a branch name would then point at a different commit than the workers started from.
 - Do not `cd` elsewhere or move HEAD between launches — all workers of one wave must share the same base.
 - With `baseRef: fresh` (default), the base is origin's default branch; fetch first if that is intended, or set the project to `head` for local-stacked work. With `fresh`, record `git rev-parse origin/<default>` after the fetch as BASE instead of the local HEAD, since that is the commit the workers start from.
 
@@ -72,7 +72,7 @@ For each completed worker with changes, its worktree (`.claude/worktrees/agent-<
 
 ## Phase 3 — Integration merge
 
-1. Verify each worker's report: the commit exists and only owned files changed: `git diff --name-only BASE..<branch>` — abort integration of a branch that touches files outside its ownership list. Also abort one that touches `.claude/`; for this second check the only exception is a `ccharness:kb-worker` branch whose files are all under `.claude/knowledge/entries/`.
+1. Verify each worker's report: the commit exists and only owned files changed: `git diff --no-renames --name-only BASE..<branch>` — abort integration of a branch that touches files outside its ownership list. Also abort one that touches `.claude/`; for this second check the only exception is a `ccharness:kb-worker` branch whose files are all under `.claude/knowledge/entries/`.
 2. Create the integration worktree off BASE, under the worktrees directory so the session can enter it later — never merge on the base branch:
    `git worktree add .claude/worktrees/integration-<slug> -b integration/<slug> BASE`
 3. Merge each worker branch with `--no-ff` (symmetric history):

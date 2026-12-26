@@ -1,6 +1,8 @@
 """The kb-worker agent keeps its write limits, and parallel-worktree routes to it and accepts its branches."""
 import os
 import re
+import subprocess
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -86,6 +88,31 @@ class ParallelWorktreeRoutingTest(unittest.TestCase):
         self.assertIn("outside its ownership list", check)
         self.assertIn("touches `.claude/`", check)
         self.assertIn(f"only exception is a `ccharness:kb-worker` branch whose files are all under {ENTRIES}", check)
+
+    def test_integration_check_lists_the_source_of_a_rename(self):
+        """Run the skill's own command: a file moved into entries/ must show the path it left."""
+        commands = re.findall(r"`(git diff [^`]*BASE\.\.<branch>)`", self.text)
+        self.assertEqual(len(commands), 2, commands)
+        source, dest = ".claude/rules/foo.md", ".claude/knowledge/entries/foo.md"
+        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        for name in ("GIT_AUTHOR", "GIT_COMMITTER"):
+            env.update({f"{name}_NAME": "t", f"{name}_EMAIL": "t@example.invalid"})
+        with tempfile.TemporaryDirectory() as repo:
+            def git(*args):
+                return subprocess.run(["git", *args], cwd=repo, env=env, check=True,
+                                      capture_output=True, text=True).stdout
+            git("init", "-q")
+            for path in (source, dest):
+                os.makedirs(os.path.join(repo, os.path.dirname(path)))
+            with open(os.path.join(repo, source), "w", encoding="utf-8") as f:
+                f.write("".join(f"line {n}\n" for n in range(8)))
+            git("add", source)
+            git("commit", "-qm", "base")
+            git("mv", source, dest)
+            git("commit", "-qm", "move")
+            for command in commands:
+                args = command.replace("BASE..<branch>", "HEAD~1..HEAD").split()[1:]
+                self.assertEqual(sorted(git(*args).splitlines()), sorted([source, dest]), command)
 
 
 if __name__ == "__main__":

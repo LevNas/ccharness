@@ -8,11 +8,12 @@
 - `skills/parallel-worktree`:
   - Phase 1 picks the worker type by the ownership list from a table; a task no type covers is split or done in the main session.
   - The Phase 3 check still aborts a branch that touches `.claude/`, except a `kb-worker` branch whose files are all under `.claude/knowledge/entries/`.
+  - That check, and the same command in Phase 0, use `git diff --no-renames --name-only`. Without `--no-renames`, git lists only the new path of a moved file, so a branch that moved `.claude/rules/foo.md` into `entries/` would pass and the merge would remove the rule.
 - Different from the proposal in #16: the rule "one git command per Bash call, since chains are refused" is not taken in, because 0.9.2 measured that chains of plain commands almost always pass; the rule names loops, variables, `$(...)` and heredocs instead.
 - These are rules in prose, not enforcement. A hook that checks write paths per agent type is #15.
 - The descriptions of `kb-worker` (new) and `parallel-worktree` (longer) add to the always-on listing.
 - README rows.
-- Tests: `tests/test_kb_worker_agent.py` checks the frontmatter, that the type cannot spawn agents, its write limits, the shared report fields, the routing table and the Phase 3 exception; the catalog count in `tests/test_agent_tier_guard.py` is nine.
+- Tests: `tests/test_kb_worker_agent.py` checks the frontmatter, that the type cannot spawn agents, its write limits, the shared report fields, the routing table and the Phase 3 exception, and runs the skill's diff command on a moved file in a temporary repository; the catalog count in `tests/test_agent_tier_guard.py` is nine.
 
 ## 0.13.0
 
