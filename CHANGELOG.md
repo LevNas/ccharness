@@ -2,7 +2,7 @@
 
 ## 0.16.1
 
-`arc-handoff` showed one line, `/compact <focus of the next arc>`, and it read as if typing it would start the next arc. It does not: the text after `/compact` is focus instructions for the summary (Claude Code docs, "Commands"), and the session then waits for the user. The docs do not say what happens after a manual `/compact`; in the two found in past transcripts (Claude Code 2.1.358), no work started until the user typed again.
+`arc-handoff` showed a `/compact <focus of the next arc>` line and the entry point of the next arc, but did not say that the entry point has to be typed after compaction, so the `/compact` line read as if it would start the next arc. It does not: the text after `/compact` is focus instructions for the summary (Claude Code docs, "Commands"). The docs do not say what happens after a manual `/compact`; in the two found in past transcripts (Claude Code 2.1.358), no work started until the user typed again.
 
 - `templates/skills/{ja,en}/arc-handoff`: step 3 says what the text after `/compact` does, and step 4 gives the start line separately, as an ordinary message to type once compaction is done, with an example. The description names both lines; the English one is a little longer in the always-on listing, the Japanese one is not.
 - A copy already scaffolded is not changed; compare it with the template and take the difference.

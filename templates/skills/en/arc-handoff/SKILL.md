@@ -20,7 +20,7 @@ Run this at the boundary between two arcs (units of work) when one session is us
    - Progress: in the task file (`.claude/tasks/` or similar) or an issue comment — what is done, what remains, the next step, and the skills the next arc should call. Name them, such as `/session-wrap`, or write "none". The skill listing does not come back after compaction, so the next arc does not see a skill that no file names.
    - Decisions: what the user decided in conversation that is not in a file yet. Decision records go to the knowledge base (`/record-knowledge` when ccmemo is installed).
    - Changes: commit uncommitted work. Push only when asked.
-3. **Show the `/compact` line**: one or two sentences on the next arc's focus. The text only tells the summary what to keep; it is not a request. After compacting, the session waits for the user's next message.
+3. **Show the `/compact` line**: one or two sentences on the next arc's focus. The text only tells the summary what to keep; it is not a request. After a manual `/compact`, no work starts until the user's next message (seen on Claude Code 2.1.358).
    Example: `/compact Next: implement <next issue>. <current issue> is merged in <PR>; the remaining items are in the issue.`
 4. **Show the start line, separately**: an ordinary message the user types once compaction is done. Put in the files or issue to read first, the first step, and the skills named in step 2, so that this one line starts the next arc.
    Example: `Read <next issue> and start the implementation. Use /dev-shipper.`
