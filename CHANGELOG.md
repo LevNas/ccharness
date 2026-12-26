@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.14.0
+
+`worktree-worker` may not write under `.claude/`, so parallel edits of knowledge-base entries had no worker type, and `parallel-worktree` would have aborted their branches. In a trial of 13 `worktree-worker` runs whose task pointed under `.claude/`, 12 wrote there despite the rule; with a separate type and a "type → may write" table, all 8 knowledge-base tasks went to the new type and stayed inside its directory (Claude Code 2.1.302). First part of #16; the `task-manager` type stays open there.
+
+- `agents/kb-worker.md` (new; sonnet, low, `isolation: worktree`): one closed edit of files under `.claude/knowledge/entries/`, one commit. It changes nothing when an owned path is outside that directory, and leaves out and reports a change needed elsewhere, such as a tag registry. The final message has the same fields as `worktree-worker`'s, so the orchestrator reads both alike. The main session launches it directly; nested spawning is not needed.
+- `skills/parallel-worktree`:
+  - Phase 1 picks the worker type by the ownership list from a table; a task no type covers is split or done in the main session.
+  - The Phase 3 check still aborts a branch that touches `.claude/`, except a `kb-worker` branch whose files are all under `.claude/knowledge/entries/`.
+- Different from the proposal in #16: the rule "one git command per Bash call, since chains are refused" is not taken in, because 0.9.2 measured that chains of plain commands almost always pass; the rule names loops, variables, `$(...)` and heredocs instead.
+- These are rules in prose, not enforcement. A hook that checks write paths per agent type is #15.
+- The descriptions of `kb-worker` (new) and `parallel-worktree` (longer) add to the always-on listing.
+- README rows.
+- Tests: `tests/test_kb_worker_agent.py` checks the frontmatter, that the type cannot spawn agents, its write limits, the shared report fields, the routing table and the Phase 3 exception; the catalog count in `tests/test_agent_tier_guard.py` is nine.
+
 ## 0.13.0
 
 Claude Code reads `AGENTS.md` only when no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` exists (memory documentation, section "AGENTS.md"). Step 5 of the scaffold said only "append the snippet to CLAUDE.md", so in a repository with only `AGENTS.md` it would create a `CLAUDE.md` and hide `AGENTS.md`; and nothing stopped a second run from appending the snippet twice. The `setup-matt-pocock-skills` skill of mattpocock/skills (`skills/engineering/setup-matt-pocock-skills/SKILL.md`, commit `4ae2317`, MIT) answers both: write to the instruction file that exists, and update a block in place instead of appending a duplicate. Only that part is taken in, rewritten rather than copied.

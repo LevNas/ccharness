@@ -138,7 +138,7 @@ class Guard(unittest.TestCase):
         import agent_tier_guard
         agents = os.path.join(os.path.dirname(HERE), "agents")
         names = sorted(f for f in os.listdir(agents) if f.endswith(".md"))
-        self.assertEqual(len(names), 8)
+        self.assertEqual(len(names), 9)
         for name in names:
             pinned = agent_tier_guard.pinned_model(os.path.join(agents, name))
             self.assertGreater(agent_tier_guard.tier(pinned or ""), 0, name)
