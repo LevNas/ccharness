@@ -102,6 +102,41 @@ class BeforeWrite(Base):
         os.symlink("../../rules", link)
         self.assertDenied(self.edit(KB, os.path.join(link, "r.md")), ".claude/rules/r.md")
 
+    def test_dot_claude_that_is_a_link_is_judged_by_its_name_too(self):
+        """Dotfiles setups link `~/.claude`; a project may link a directory under its `.claude/`."""
+        home = os.path.join(self.tmp, "home")
+        os.makedirs(os.path.join(home, "dotfiles", "claude"))
+        os.symlink("dotfiles/claude", os.path.join(home, ".claude"))
+        os.makedirs(os.path.join(self.wt, "docs", "rules"))
+        os.symlink("../docs/rules", os.path.join(self.wt, ".claude", "linked"))
+        for path in (os.path.join(home, ".claude/settings.json"), os.path.join(self.wt, ".claude/linked/r.md")):
+            with self.subTest(path):
+                self.assertDenied(self.edit(WORKER, path), ".claude/")
+        self.assertIsNone(self.edit(WORKER, os.path.join(self.wt, "docs/rules/r.md")))
+
+    def test_dot_dot_after_a_link_starts_from_the_target(self):
+        os.symlink("../.claude/rules", os.path.join(self.wt, "src", "link"))
+        self.assertDenied(self.edit(WORKER, os.path.join(self.wt, "src/link/../settings.json")),
+                          "'.claude/settings.json'")
+
+    def test_link_to_an_allowed_place_is_allowed(self):
+        os.symlink("src", os.path.join(self.wt, "lib"))
+        self.assertIsNone(self.edit(WORKER, os.path.join(self.wt, "lib/a.py")))
+        repo = os.path.join(self.tmp, "by-link")
+        os.symlink(self.wt, repo)
+        self.assertIsNone(self.edit(KB, os.path.join(repo, ENTRY)))
+
+    def test_worktree_of_a_repository_under_dot_claude(self):
+        """Such as `~/.claude` kept in git: its worker's own worktree is still a root."""
+        wt = os.path.join(self.tmp, "home", ".claude", ".claude", "worktrees", "agent-1")
+        put(wt, ".git", "gitdir: elsewhere\n")
+        os.makedirs(os.path.join(self.tmp, "home", ".claude", ".git"))
+        self.assertIsNone(self.edit(WORKER, os.path.join(wt, "agents/x.md")))
+        self.assertIsNone(self.edit(KB, os.path.join(wt, ENTRY)))
+        self.assertDenied(self.edit(WORKER, os.path.join(wt, ".claude/rules/r.md")))
+        self.assertDenied(self.edit(KB, os.path.join(wt, "agents/x.md")))
+        self.assertDenied(self.edit(WORKER, os.path.join(self.tmp, "home", ".claude", "agents/x.md")))
+
     def test_main_checkout_is_judged_too(self):
         self.assertDenied(self.edit(WORKER, os.path.join(self.main, ".claude/tasks/x.md")))
         self.assertDenied(self.edit(KB, os.path.join(self.main, "src/a.py")))

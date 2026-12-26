@@ -7,9 +7,10 @@ files that rule loses to the caller's spec: in one trial 12 of 13 `worktree-work
 `agent_type` that Claude Code puts in the hook input inside a subagent; the main session and every other
 agent get no decision.
 
-  * PreToolUse on Edit / Write / NotebookEdit: denies a path outside the type's places. The path is resolved
-    (`..`, symbolic links) and read relative to the root of the work tree that holds it, because a worker's
-    worktree itself lies under `<main>/.claude/worktrees/`. A repository nested elsewhere under a `.claude/` is
+  * PreToolUse on Edit / Write / NotebookEdit: denies a path outside the type's places. The path is judged
+    as written and again with its symbolic links resolved, and both must be allowed. It is read relative to the
+    root of the work tree that holds it, because a worker's worktree itself lies under
+    `<main>/.claude/worktrees/`. A repository nested elsewhere under a `.claude/` is
     part of that `.claude/`, not a root of its own. In no work tree, only a path through a `.claude/` (such as
     the user's own `~/.claude/`) is denied; any other file there (a scratch file) is not judged.
   * PostToolUse on Bash: a command's text does not show reliably what it writes (`sed -i`, a redirect, a
@@ -18,7 +19,8 @@ agent get no decision.
     context and undoes nothing. The start is the parent of the oldest commit that no other branch, tag,
     remote branch or worktree HEAD reaches.
 
-Limits: a file Bash wrote but did not stage is not reported, since another plugin's hook may have written it.
+Limits: where `.claude/knowledge` is a link out of the worktree, `kb-worker` is denied every entry; what it wrote
+there could not be in its commit anyway. A file Bash wrote but did not stage is not reported, since another plugin's hook may have written it.
 The ownership list of the task is not known here; only the type's places are. The `.claude/` check before
 integration in the `parallel-worktree` skill stays the last check.
 
@@ -39,7 +41,7 @@ import sys
 
 PREFIX = "ccharness:"
 KB = ".claude/knowledge/entries/"
-WORKTREES = re.compile(r"/\.claude/worktrees/[^/]+", re.IGNORECASE)
+WORKTREE = re.compile(r"/\.claude/worktrees/[^/]+$")  # where Claude Code puts a worker's worktree
 
 
 def in_dot_claude(path: str) -> bool:
@@ -67,11 +69,11 @@ def guarded_type(payload: dict) -> str | None:
 def path_from_root(path: str) -> str | None:
     """`path` relative to the root of its work tree, None when there is none.
 
-    The nearest directory with a `.git` that is not itself inside a `.claude/`, apart from the places where
-    Claude Code puts worktrees.
+    The nearest directory with a `.git` that is a worker's worktree or is not inside a `.claude/`: a repository
+    nested under a `.claude/` is part of it.
     """
     root = os.path.dirname(path)
-    while not os.path.lexists(os.path.join(root, ".git")) or passes_dot_claude(root):
+    while not is_root(root):
         parent = os.path.dirname(root)
         if parent == root:
             return None
@@ -79,23 +81,34 @@ def path_from_root(path: str) -> str | None:
     return os.path.relpath(path, root).replace(os.sep, "/")
 
 
+def is_root(path: str) -> bool:
+    if not os.path.lexists(os.path.join(path, ".git")):
+        return False
+    return bool(WORKTREE.search(path.replace(os.sep, "/"))) or not passes_dot_claude(path)
+
+
 def passes_dot_claude(path: str) -> bool:
-    """A directory on the absolute `path` is a `.claude/`, not counting `.claude/worktrees/<name>`."""
-    return "/.claude/" in WORKTREES.sub("", path.replace(os.sep, "/") + "/").casefold()
+    """The absolute `path` is a `.claude/` or goes through one."""
+    return "/.claude/" in (path.replace(os.sep, "/") + "/").casefold()
+
+
+def misplaced(name: str, path: str) -> str | None:
+    """The absolute `path` as the denial names it when the type may not write there, None when it may."""
+    relative = path_from_root(path)
+    if relative is None:
+        return path if passes_dot_claude(path) else None
+    return None if RULES[name][1](relative) else relative
 
 
 def deny_reason(name: str, payload: dict) -> str | None:
     """Why the edit is denied, or None to give no decision."""
-    words, allowed = RULES[name]
+    words = RULES[name][0]
     try:
         target = payload["tool_input"][EDIT_TOOLS[payload["tool_name"]]]
-        real = os.path.realpath(os.path.join(payload.get("cwd") or "", target))
-        path = path_from_root(real)
-        if path is None and passes_dot_claude(real):
-            denied = real
-        elif path is not None and not allowed(path):
-            denied = path
-        else:
+        written = os.path.join(payload.get("cwd") or "", target)
+        # realpath takes the path as written: after a link, `..` starts from the link's target.
+        denied = misplaced(name, os.path.abspath(written)) or misplaced(name, os.path.realpath(written))
+        if denied is None:
             return None
     except Exception as error:  # fail-closed, for the guarded types only
         return (f"ccharness write guard: could not check this write ({type(error).__name__}), so it is denied for "
