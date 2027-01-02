@@ -1,5 +1,3 @@
 {
-  "model": "sonnet",
-  "effortLevel": "medium",
-  "advisorModel": "opus"
+  "effortLevel": "medium"
 }
