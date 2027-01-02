@@ -1,7 +1,7 @@
 {
   "name": "ccharness",
-  "description": "Harness for Claude Code: how work is distributed inside one session (a leaf agent catalog with the model and effort pinned per type, a tier guard, a write-path guard, a spawn guard, an agent ledger, parallel worktree fan-out, ship and worktree cleanup), plus scaffolded always-on rules, standard command blocking as official permissions.deny rules with a small hard-deny floor hook, and behaviour skills that each repository owns.",
-  "version": "0.16.1",
+  "description": "Harness for Claude Code: how work is distributed inside one session (a leaf agent catalog with the model and effort pinned per type, a tier guard, a write-path guard, a spawn guard, two opt-in advice types, an agent ledger, parallel worktree fan-out, ship and worktree cleanup), plus scaffolded always-on rules, standard command blocking as official permissions.deny rules with a small hard-deny floor hook, and behaviour skills that each repository owns.",
+  "version": "0.17.0",
   "author": {
     "name": "LevNas"
   },
@@ -16,5 +16,19 @@
     "guard",
     "rules",
     "claude-code"
-  ]
+  ],
+  "userConfig": {
+    "enable_consultant": {
+      "type": "boolean",
+      "title": "Enable the consultant agent",
+      "description": "Lets Claude launch ccharness:consultant, a read-only second opinion on a design choice or a stuck problem. Runs on Opus at high effort. Off by default.",
+      "default": false
+    },
+    "enable_claim_refuter": {
+      "type": "boolean",
+      "title": "Enable the claim-refuter agent",
+      "description": "Lets Claude launch ccharness:claim-refuter, a read-only check that tries to refute a plan's or a report's claims against local files. Runs on Opus at high effort. Off by default.",
+      "default": false
+    }
+  }
 }

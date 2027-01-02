@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.17.0
+
+Two leaf types that give advice, for the moments before a decision is made or a claim is relied on. Both are off until the user turns them on.
+
+- `agents/consultant.md` (new; opus, high; Read, Grep, Glob): a second opinion on an open design choice or a stuck problem. Returns one recommendation, what the caller missed and what would change it.
+- `agents/claim-refuter.md` (new; opus, high; Read, Grep, Glob; `omitClaudeMd`): tries to refute claims against local files and returns a verdict per claim. It is given the claims and the evidence and not the caller's reasoning. `web-refuter` stays the type for evidence on the web.
+- `.claude-plugin/plugin.json`: the first `userConfig` options of this plugin, `enable_consultant` and `enable_claim_refuter`, both `false` by default.
+- `hooks/opt_in_guard.py` (new; PreToolUse on Agent): denies each of the two types unless its option is on. Claude Code cannot load an agent file on a condition, so the two descriptions stay in the agent listing while the types are off. How options reach a hook was checked with a real session (2.1.358): a set boolean arrives as `true` or `false`, an option never set does not arrive at all.
+- The tier guard is unchanged: the types are pinned to `opus`, so a single launch may ask for `fable`.
+- Tests: `tests/test_opt_in_guard.py`; the catalog count in `tests/test_agent_tier_guard.py` is twelve.
+
 ## 0.16.1
 
 `arc-handoff` showed a `/compact <focus of the next arc>` line and the entry point of the next arc, but did not say that the entry point has to be typed after compaction, so the `/compact` line read as if it would start the next arc. It does not: the text after `/compact` is focus instructions for the summary (Claude Code docs, "Commands"). The docs do not say what happens after a manual `/compact`; in the two found in past transcripts (Claude Code 2.1.358), no work started until the user typed again.
